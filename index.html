@@ -18,6 +18,7 @@
   <button data-page="transactions">▤ &nbsp; Bills & Payments</button>
   <button data-page="income">＋ &nbsp; Income Tracker</button>
   <button data-page="forecast">▥ &nbsp; Cash Flow</button>
+  <button data-page="goals">◎ &nbsp; Savings Goals</button>
  </nav>
  <div class="sidefoot">TEAM JOSH • PERSONAL FINANCE<br>Data saved in this browser</div>
 </aside>
@@ -29,12 +30,20 @@
    <div class="stats">
     <div class="stat"><small>Scheduled payables</small><strong id="statPayables">₱0</strong></div>
     <div class="stat pink"><small>Remaining to pay</small><strong id="statRemaining">₱0</strong></div>
-    <div class="stat green"><small>Income recorded</small><strong id="statIncome">₱0</strong></div>
-    <div class="stat cyan"><small>Paid transactions</small><strong id="statPaid">0</strong></div><div class="stat pink"><small>Overdue payments</small><strong id="statOverdue">0</strong></div>
+    <div class="stat green"><small>In Flow · Total Income</small><strong id="statIncome">₱0</strong></div>
+    <div class="stat pink"><small>Out Flow · Payments Made</small><strong id="statOutflow">₱0</strong></div>
+    <div class="stat cyan"><small>Balance After Payment</small><strong id="statBalance">₱0</strong></div>
+    <div class="stat cyan"><small>Paid transactions</small><strong id="statPaid">0</strong></div>
+    <div class="stat pink"><small>Overdue payments</small><strong id="statOverdue">0</strong></div>
    </div>
    <div class="grid2">
     <div class="card"><div class="cardhead"><h3>Monthly payable forecast</h3><span class="muted">Dec 2026 – May 2027</span></div><div id="monthBars"></div></div>
     <div class="card"><div class="cardhead"><h3>Payment progress</h3><span class="pill" id="progressLabel">0% paid</span></div><div class="track" style="height:13px"><div class="fill" id="progressFill" style="width:0%;height:13px"></div></div><p class="muted" id="progressText" style="font-size:12px;margin-top:12px">No payments recorded yet.</p><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="actions"><button class="btn-teal" data-goto="transactions">Manage payments</button><button class="btn-soft" data-goto="income">Record income</button></div></div>
+   </div>
+   <div class="card">
+    <div class="cardhead"><div><h3>Income & Expense Trend</h3><div class="muted" style="font-size:11px">Monthly income, payments made, and remaining balance</div></div><span class="pill">Line graph</span></div>
+    <div id="cashLineChart" style="width:100%;overflow:hidden"></div>
+    <div class="actions" style="gap:16px;font-size:11px;color:var(--muted);margin-top:8px"><span><b style="color:var(--teal)">━</b> In Flow</span><span><b style="color:var(--pink)">━</b> Out Flow</span><span><b style="color:var(--green)">━</b> Balance After Payment</span></div>
    </div>
    <div class="card"><div class="cardhead"><h3>Upcoming payments</h3><button class="btn-soft" data-goto="transactions">View all</button></div><div class="tablewrap"><table><thead><tr><th>Due date</th><th>Payment</th><th>Category</th><th>Amount</th><th>Status</th></tr></thead><tbody id="upcomingRows"></tbody></table></div></div>
   </section>
@@ -53,6 +62,11 @@
    <div class="card"><div class="cardhead"><h3>Monthly cash-flow overview</h3><span class="muted">Based on recorded income and scheduled payments</span></div><div class="tablewrap"><table><thead><tr><th>Month</th><th>Income</th><th>Payables</th><th>Projected balance</th></tr></thead><tbody id="forecastRows"></tbody></table></div></div>
    <div class="card"><h3 style="margin-bottom:10px">Planning notes</h3><p class="notice">Enter each commission when received. Add recurring payments as separate entries with their actual due dates. Each payment is counted in the month of its due date, including every generated installment. Your projected balance is income recorded for that month minus all scheduled payments for that month; it does not include unentered living expenses or savings goals.</p></div>
   </section>
+  <section id="goalsPage" class="hidden">
+   <div class="hero"><div><h2>Dream it. Plan it. Get it.</h2><p>List the things you want to buy and track how much you need to save.</p></div><div class="heroMark">MY GOALS</div></div>
+   <div class="stats"><div class="stat"><small>Total goal budget</small><strong id="goalBudget">₱0</strong></div><div class="stat green"><small>Total saved</small><strong id="goalSaved">₱0</strong></div><div class="stat pink"><small>Still needed</small><strong id="goalRemaining">₱0</strong></div><div class="stat cyan"><small>Active goals</small><strong id="goalCount">0</strong></div></div>
+   <div class="card"><div class="cardhead"><div><h3>Things I want to buy</h3><div class="muted" style="font-size:11px">Set your target budget, target date, and savings progress.</div></div><button class="btn-primary" id="addGoal">＋ Add goal</button></div><div id="goalCards" class="grid2"></div></div>
+  </section>
  </div>
 </main>
 </div>
@@ -67,9 +81,9 @@ const seedBills=[
 ['2027-03-30','S Loan',1279,'Loan'],['2027-03-02','TikTok',1183,'Installment'],
 ['2027-04-30','S Loan',1279,'Loan'],['2027-04-02','TikTok',1183,'Installment'],['2027-05-02','TikTok',1183,'Installment']
 ].map((x,i)=>({id:'b'+(i+1),date:x[0],name:x[1],amount:x[2],category:x[3],status:'Unpaid',paidAmount:0,notes:''}));
-let bills=load('tj_bills',seedBills), incomes=load('tj_income',[]);
+let bills=load('tj_bills',seedBills), incomes=load('tj_income',[]), goals=load('tj_goals',[]);
 function load(k,def){try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}}
-function save(){localStorage.setItem('tj_bills',JSON.stringify(bills));localStorage.setItem('tj_income',JSON.stringify(incomes))}
+function save(){localStorage.setItem('tj_bills',JSON.stringify(bills));localStorage.setItem('tj_income',JSON.stringify(incomes));localStorage.setItem('tj_goals',JSON.stringify(goals))}
 function toast(msg){let t=document.getElementById('toast');t.textContent=msg;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2300)}
 function sum(a,fn){return a.reduce((s,x)=>s+fn(x),0)}
 function fmtDate(s){return new Date(s+'T00:00:00').toLocaleDateString('en-PH',{month:'short',day:'numeric',year:'numeric'})}
@@ -77,15 +91,35 @@ function monthKey(s){return s.slice(0,7)}
 const monthNames=['December 2026','January 2027','February 2027','March 2027','April 2027','May 2027'];
 const months=['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05'];
 function render(){
- const total=sum(bills,b=>b.amount), paid=sum(bills,b=>b.status==='Paid'?b.amount:b.status==='Partial'?b.paidAmount:0), remaining=total-paid, inc=sum(incomes,i=>i.amount), pct=total?Math.round(paid/total*100):0;
- document.getElementById('statPayables').textContent=money(total);document.getElementById('statRemaining').textContent=money(remaining);document.getElementById('statIncome').textContent=money(inc);document.getElementById('statPaid').textContent=bills.filter(b=>b.status==='Paid').length;document.getElementById('statOverdue').textContent=bills.filter(b=>effectiveStatus(b)==='Overdue').length;
+ const total=sum(bills,b=>b.amount), paid=sum(bills,b=>b.status==='Paid'?b.amount:b.status==='Partial'?Number(b.paidAmount)||0:0), remaining=total-paid, inc=sum(incomes,i=>i.amount), net=inc-paid, pct=total?Math.round(paid/total*100):0;
+ document.getElementById('statPayables').textContent=money(total);document.getElementById('statRemaining').textContent=money(remaining);document.getElementById('statIncome').textContent=money(inc);document.getElementById('statOutflow').textContent=money(paid);document.getElementById('statBalance').textContent=money(net);document.getElementById('statBalance').style.color=net<0?'var(--red)':'var(--green)';document.getElementById('statPaid').textContent=bills.filter(b=>b.status==='Paid').length;document.getElementById('statOverdue').textContent=bills.filter(b=>effectiveStatus(b)==='Overdue').length;
  document.getElementById('progressLabel').textContent=pct+'% paid';document.getElementById('progressFill').style.width=pct+'%';document.getElementById('progressText').textContent=`${money(paid)} paid • ${money(remaining)} remaining`;
  document.getElementById('monthBars').innerHTML=months.map((m,i)=>{let v=sum(bills.filter(b=>monthKey(b.date)===m),b=>b.amount),max=Math.max(1,...months.map(mm=>sum(bills.filter(b=>monthKey(b.date)===mm),b=>b.amount)));return `<div class="barrow"><div class="barlabel"><span>${monthNames[i]}</span><b>${money(v)}</b></div><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div></div>`}).join('');
+ renderCashLineChart();
  let up=bills.filter(b=>b.status!=='Paid'&&b.date>='2026-12-02').sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6);
  document.getElementById('upcomingRows').innerHTML=up.length?up.map(rowBill).join(''):`<tr><td colspan="5" class="empty">No upcoming payments.</td></tr>`;
  const cats=[...new Set(bills.map(b=>b.category))].sort();document.getElementById('billCategory').innerHTML='<option value="all">All categories</option>'+cats.map(c=>`<option>${esc(c)}</option>`).join('');
  document.getElementById('billMonth').innerHTML='<option value="all">All months</option>'+months.map((m,i)=>`<option value="${m}">${monthNames[i]}</option>`).join('');
- renderBills();renderIncome();renderForecast();
+ renderBills();renderIncome();renderForecast();renderGoals();
+}
+function renderCashLineChart(){
+ const data=months.map((m,i)=>{
+  const income=sum(incomes.filter(x=>monthKey(x.date)===m),x=>Number(x.amount)||0);
+  const out=sum(bills.filter(b=>monthKey(b.date)===m),b=>b.status==='Paid'?Number(b.amount)||0:b.status==='Partial'?Number(b.paidAmount)||0:0);
+  return {label:['Dec','Jan','Feb','Mar','Apr','May'][i],income,out,balance:income-out};
+ });
+ const values=data.flatMap(d=>[d.income,d.out,d.balance]);
+ let lo=Math.min(0,...values),hi=Math.max(1,...values);
+ const pad=(hi-lo)*.14||1000;lo-=pad;hi+=pad;
+ const W=760,H=260,L=72,R=18,T=18,B=42,plotW=W-L-R,plotH=H-T-B;
+ const x=i=>L+(plotW/(data.length-1))*i;
+ const y=v=>T+(hi-v)/(hi-lo)*plotH;
+ const fmt=v=>{let a=Math.abs(v);return a>=100000?'₱'+(v/1000).toFixed(0)+'k':a>=1000?'₱'+(v/1000).toFixed(1)+'k':'₱'+Math.round(v).toLocaleString('en-PH')};
+ const series=[['income','var(--teal)'],['out','var(--pink)'],['balance','var(--green)']];
+ let grid=Array.from({length:5},(_,i)=>{let v=hi-(hi-lo)*i/4,yy=T+plotH*i/4;return `<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="#e8eff0" stroke-dasharray="4 5"/><text x="${L-10}" y="${yy+4}" text-anchor="end" fill="#84969b" font-size="10">${fmt(v)}</text>`}).join('');
+ let lines=series.map(([key,color])=>{let pts=data.map((d,i)=>`${x(i)},${y(d[key])}`).join(' ');let dots=data.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d[key])}" r="4" fill="${color}" stroke="white" stroke-width="2"><title>${d.label}: ${money(d[key])}</title></circle>`).join('');return `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}`}).join('');
+ let labels=data.map((d,i)=>`<text x="${x(i)}" y="${H-12}" text-anchor="middle" fill="#71838a" font-size="11">${d.label}</text>`).join('');
+ document.getElementById('cashLineChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly line graph of income, payments made, and balance after payment" style="width:100%;height:auto;display:block;font-family:inherit">${grid}${lines}${labels}</svg>`;
 }
 function statusPill(s){return `<span class="pill ${s.toLowerCase()}">${s}</span>`}
 function effectiveStatus(b){let now=new Date();let today=iso(now.getFullYear(),now.getMonth()+1,now.getDate());if(b.status!=='Paid' && b.date<today)return 'Overdue';return b.status}
@@ -93,8 +127,19 @@ function rowBill(b){return `<tr><td>${fmtDate(b.date)}</td><td><strong>${esc(b.n
 function renderBills(){let q=(document.getElementById('billSearch')?.value||'').toLowerCase(),m=document.getElementById('billMonth')?.value||'all',st=document.getElementById('billStatus')?.value||'all',cat=document.getElementById('billCategory')?.value||'all';let list=bills.filter(b=>(b.name+' '+b.category).toLowerCase().includes(q)&&(m==='all'||monthKey(b.date)===m)&&(st==='all'||b.status===st)&&(cat==='all'||b.category===cat)).sort((a,b)=>a.date.localeCompare(b.date));document.getElementById('billRows').innerHTML=list.length?list.map(b=>`<tr><td>${fmtDate(b.date)}</td><td><strong>${esc(b.name)}</strong><div class="muted">${esc(b.notes||'')}</div></td><td>${esc(b.category)}</td><td><b>${money(b.amount)}</b></td><td>${statusPill(effectiveStatus(b))}</td><td><div class="actions"><button class="btn-soft" onclick="editBill('${b.id}')">Edit</button><button class="btn-plain" onclick="togglePaid('${b.id}')">${b.status==='Paid'?'Undo':'Paid'}</button><button class="btn-danger" onclick="deleteBill('${b.id}')">×</button></div></td></tr>`).join(''):`<tr><td colspan="6" class="empty">No payments match your filters.</td></tr>`}
 function renderIncome(){let total=sum(incomes,i=>i.amount);document.getElementById('incomeTotal').textContent=money(total);document.getElementById('incomeCount').textContent=incomes.length;document.getElementById('incomeAverage').textContent=money(incomes.length?total/incomes.length:0);document.getElementById('incomeBills').textContent=money(sum(bills.filter(b=>b.status!=='Paid'),b=>b.amount-(b.paidAmount||0)));document.getElementById('incomeRows').innerHTML=incomes.length?incomes.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(i=>`<tr><td>${fmtDate(i.date)}</td><td><strong>${esc(i.source)}</strong></td><td>${esc(i.notes||'')}</td><td><b>${money(i.amount)}</b></td><td><div class="actions"><button class="btn-soft" onclick="editIncome('${i.id}')">Edit</button><button class="btn-danger" onclick="deleteIncome('${i.id}')">×</button></div></td></tr>`).join(''):`<tr><td colspan="5" class="empty">No income entries yet. Add your first commission.</td></tr>`}
 function renderForecast(){document.getElementById('forecastRows').innerHTML=months.map((m,i)=>{let ex=sum(bills.filter(b=>monthKey(b.date)===m),b=>b.amount),inc=sum(incomes.filter(x=>monthKey(x.date)===m),x=>x.amount),bal=inc-ex;return `<tr><td><strong>${monthNames[i]}</strong></td><td>${money(inc)}</td><td>${money(ex)}</td><td style="color:${bal<0?'var(--red)':'var(--green)'}"><b>${money(bal)}</b></td></tr>`}).join('')}
+
+function renderGoals(){
+ const target=sum(goals,g=>g.target),saved=sum(goals,g=>g.saved),remaining=sum(goals,g=>Math.max(0,g.target-g.saved));
+ document.getElementById('goalBudget').textContent=money(target);document.getElementById('goalSaved').textContent=money(saved);document.getElementById('goalRemaining').textContent=money(remaining);document.getElementById('goalCount').textContent=goals.filter(g=>g.saved<g.target).length;
+ let root=document.getElementById('goalCards');
+ root.innerHTML=goals.length?goals.map(g=>{let p=g.target?Math.min(100,Math.round(g.saved/g.target*100)):0;return `<div class="card" style="margin:0"><div class="cardhead"><div><h3>${esc(g.name)}</h3><div class="muted" style="font-size:11px">${esc(g.category||'Personal goal')} ${g.date?'• Target '+fmtDate(g.date):''}</div></div><span class="pill ${p>=100?'paid':'unpaid'}">${p>=100?'Achieved':p+'%'}</span></div><div style="font-size:23px;font-weight:800;color:var(--teal)">${money(g.target)}</div><div class="muted" style="font-size:11px">Target budget</div><div class="track" style="margin:12px 0 7px"><div class="fill" style="width:${p}%"></div></div><div class="barlabel"><span>Saved: <b>${money(g.saved)}</b></span><span>Left: <b>${money(Math.max(0,g.target-g.saved))}</b></span></div><div class="actions" style="margin-top:14px"><button class="btn-teal" onclick="contributeGoal('${g.id}')">＋ Add savings</button><button class="btn-soft" onclick="editGoal('${g.id}')">Edit</button><button class="btn-danger" onclick="deleteGoal('${g.id}')">×</button></div>${g.notes?`<p class="notice">${esc(g.notes)}</p>`:''}</div>`}).join(''):`<div class="empty" style="grid-column:1/-1">No goals yet. Add something you want to buy and set your budget.</div>`;
+}
+function goalForm(g={}){openModal(g.id?'Edit savings goal':'Add savings goal',[{name:'name',label:'What do you want to buy?',required:true},{name:'target',label:'Estimated budget (₱)',type:'number',step:'0.01',required:true},{name:'saved',label:'Already saved (₱)',type:'number',step:'0.01'},{name:'date',label:'Target date',type:'date'},{name:'category',label:'Category',type:'select',options:['Gadgets','Vehicle','Travel','Home','Personal','Business','Other']},{name:'notes',label:'Notes',span:4}],{name:g.name||'',target:g.target??'',saved:g.saved||0,date:g.date||'',category:g.category||'Personal',notes:g.notes||''},d=>{let x={...d,target:Number(d.target),saved:Number(d.saved)||0};if(g.id)Object.assign(goals.find(z=>z.id===g.id),x);else goals.push({id:'g'+Date.now(),...x})})}
+function contributeGoal(id){let g=goals.find(x=>x.id===id);openModal('Add savings contribution',[{name:'amount',label:'Amount to add (₱)',type:'number',step:'0.01',required:true},{name:'notes',label:'Contribution note',span:4}],{amount:'',notes:''},d=>{let n=Number(d.amount);if(n>0){g.saved+=n;if(d.notes)g.notes=(g.notes?g.notes+' • ':'')+d.notes}})}
+function editGoal(id){goalForm(goals.find(g=>g.id===id))}
+function deleteGoal(id){if(confirm('Delete this savings goal?')){goals=goals.filter(g=>g.id!==id);save();render();toast('Goal deleted.')}}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function showPage(p){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById(p+'Page').classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));let titles={dashboard:['Dashboard','Your money, organized. Make every peso count.'],transactions:['Bills & Payments','Manage your bills, loans, and amortizations.'],income:['Income Tracker','Track every commission and income source.'],forecast:['Cash Flow','See your monthly income and payment outlook.']};document.getElementById('pageTitle').textContent=titles[p][0];document.getElementById('pageSub').textContent=titles[p][1]}
+function showPage(p){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById(p+'Page').classList.remove('hidden');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));let titles={dashboard:['Dashboard','Your money, organized. Make every peso count.'],transactions:['Bills & Payments','Manage your bills, loans, and amortizations.'],income:['Income Tracker','Track every commission and income source.'],forecast:['Cash Flow','See your monthly income and payment outlook.'],goals:['Savings Goals','Plan the things you want to buy and track your progress.']};document.getElementById('pageTitle').textContent=titles[p][0];document.getElementById('pageSub').textContent=titles[p][1]}
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>showPage(b.dataset.page));document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>showPage(b.dataset.goto));
 function openModal(title,fields,values,onSave){let root=document.getElementById('modalRoot');root.innerHTML=`<div class="modalback"><form class="modal" id="editForm"><h3>${title}</h3><div class="formgrid">${fields.map(f=>`<div class="field" style="grid-column:span ${f.span||2}"><label>${f.label}</label>${f.type==='select'?`<select name="${f.name}">${f.options.map(o=>`<option ${values[f.name]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input name="${f.name}" type="${f.type||'text'}" value="${esc(values[f.name]??'')}" ${f.required?'required':''} ${f.step?'step="'+f.step+'"':''}>`}</div>`).join('')}</div><p class="notice">Set the first due date. The app uses that date to generate every installment and include each one in its correct month's payable and cash-flow computation. Choose a frequency and number of payments. For example, Monthly × 12 creates 12 scheduled payments. Editing an existing payment changes only that installment.</p><div class="modalfoot"><button type="button" class="btn-plain" onclick="closeModal()">Cancel</button><button class="btn-primary">Save</button></div></form></div>`;document.getElementById('editForm').onsubmit=e=>{e.preventDefault();let data=Object.fromEntries(new FormData(e.target));onSave(data);closeModal();save();render();toast('Changes saved successfully.')}}
 function closeModal(){document.getElementById('modalRoot').innerHTML=''}
@@ -105,7 +150,7 @@ function incomeForm(i={}){openModal(i.id?'Edit income':'Add income',[{name:'date
 function editBill(id){billForm(bills.find(b=>b.id===id))}function editIncome(id){incomeForm(incomes.find(i=>i.id===id))}
 function togglePaid(id){let b=bills.find(x=>x.id===id);b.status=b.status==='Paid'?'Unpaid':'Paid';b.paidAmount=b.status==='Paid'?b.amount:0;save();render();toast('Payment status updated.')}
 function deleteBill(id){if(confirm('Delete this payment?')){bills=bills.filter(b=>b.id!==id);save();render()}}function deleteIncome(id){if(confirm('Delete this income entry?')){incomes=incomes.filter(i=>i.id!==id);save();render()}}
-document.getElementById('addBill').onclick=()=>billForm();document.getElementById('addIncome').onclick=()=>incomeForm();document.getElementById('addTop').onclick=()=>document.querySelector('#transactionsPage:not(.hidden)')?billForm():incomeForm();
+document.getElementById('addGoal').onclick=()=>goalForm();document.getElementById('addBill').onclick=()=>billForm();document.getElementById('addIncome').onclick=()=>incomeForm();document.getElementById('addTop').onclick=()=>document.querySelector('#transactionsPage:not(.hidden)')?billForm():document.querySelector('#goalsPage:not(.hidden)')?goalForm():incomeForm();
 ['billSearch','billMonth','billStatus','billCategory'].forEach(id=>document.getElementById(id).addEventListener('input',renderBills));
 document.getElementById('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify({bills,incomes},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='my-money-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Backup downloaded.')};
 render();
